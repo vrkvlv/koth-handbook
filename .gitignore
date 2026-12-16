@@ -1,4 +1,6 @@
-/kit/dist/
-/kit/runs/
+/koth/kit/dist/
+/koth/kit/runs/
 *.o
 .DS_Store
+__pycache__/
+*.pyc

@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# ctf — лаунчер + пошук для Jeopardy-довідника.
+#
+#   ctf <слово>            пошук по всіх .md репо (файл:рядок + заголовок секції)
+#   ctf <файл>             авто-диспетч за типом файлу → запуск потрібного солвера набору
+#   ctf cipher '<текст>'   розшифрувати текст (cipher.py)
+#   ctf menu               нумероване меню категорій
+#   ctf web [--port N]     запустити веб-інтерфейс (connect/solvers/cheats)
+#   ctf where              показати, де знайдено набір солверів
+#
+# Солвери НЕ копіюються сюди — лаунчер лише викликає їх із набору KyivCapitals.
+# Шлях до набору — у scripts/ctf.conf (SSOT).
+set -u
+
+SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO="$(cd "$SELF/.." && pwd)"
+CONF="$SELF/ctf.conf"
+
+die() { printf 'ctf: %s\n' "$*" >&2; exit 1; }
+
+# --- знайти набір солверів -------------------------------------------------
+[ -r "$CONF" ] || die "немає $CONF — скопіюй ctf.conf і впиши шлях до набору"
+# shellcheck disable=SC1090
+. "$CONF"
+resolve_kit() {
+  if [ -n "${KIT:-}" ] && [ -d "$KIT/tools" ]; then printf '%s' "$KIT"; return 0; fi
+  for p in "${FALLBACKS[@]:-}"; do
+    [ -n "$p" ] && [ -d "$p/tools" ] && { printf '%s' "$p"; return 0; }
+  done
+  return 1
+}
+KITDIR="$(resolve_kit)" || die "набір солверів не знайдено.
+  Перевір KIT у $CONF (має вести на теку з tools/).
+  Поточне KIT='${KIT:-}'. Жодне з FALLBACKS теж не існує."
+TOOLS="$KITDIR/tools"
+
+run() { echo "+ python3 $*" >&2; python3 "$@"; }   # показуємо точну команду
+
+# --- режими ----------------------------------------------------------------
+cmd="${1:-}"
+
+case "$cmd" in
+  ""|-h|--help|help)
+    awk 'NR>1 && /^#/{sub(/^# ?/,"");print;next} NR>1{exit}' "$0"; exit 0 ;;
+  where)
+    echo "набір: $KITDIR"; echo "тули:  $(ls "$TOOLS"/*.py 2>/dev/null | wc -l) шт."; exit 0 ;;
+  web)
+    shift; exec python3 "$REPO/web/server.py" "$@" ;;
+  cipher)
+    shift; [ $# -ge 1 ] || die "вжиток: ctf cipher '<текст>'  або  ctf cipher -f file"
+    run "$TOOLS/cipher.py" "$@"; exit $? ;;
+  menu)
+    echo "Категорії:"
+    echo "  1) web        2) crypto     3) forensics/stego  4) reversing/pwn"
+    echo "  5) osint      6) encoding   7) windows/rdp"
+    echo "Довідники: $REPO/jeopardy/*.md   (відкрий потрібний)"
+    echo "Для файлу просто: ctf <файл>"; exit 0 ;;
+esac
+
+# якщо аргумент — існуючий шлях, диспетчимо за типом; інакше шукаємо слово
+TARGET="$cmd"
+if [ ! -e "$TARGET" ]; then
+  # --- пошук по довіднику ---
+  [ -n "$TARGET" ] || die "порожній запит"
+  echo "# пошук '$TARGET' у $REPO/**/*.md:"
+  grep -rniE --include='*.md' -- "$TARGET" "$REPO" \
+    | grep -vE '/koth/kit/|/plans/' | sed "s#$REPO/##" || echo "  (нічого)"
+  exit 0
+fi
+
+# --- диспетч за типом файлу ---
+if [ -d "$TARGET" ]; then
+  if [ -d "$TARGET/.git" ] || [ "$(basename "$TARGET")" = ".git" ]; then
+    run "$TOOLS/gitdig.py" "$TARGET"
+  else
+    echo "ctf: тека — пробую рекурсивний автосолв (для коду використай sast.py вручну)" >&2
+    run "$TOOLS/solve.py" "$TARGET"
+  fi
+  exit $?
+fi
+
+lc="$(printf '%s' "$TARGET" | tr '[:upper:]' '[:lower:]')"
+magic="$(file -b "$TARGET" 2>/dev/null || echo '')"
+
+case "$lc" in
+  *.png|*.jpg|*.jpeg|*.bmp|*.gif|*.webp|*.tiff)
+    run "$TOOLS/stego.py" "$TARGET" ;;
+  *.pcap|*.pcapng)
+    echo "ctf: pcap → exfil.py (для промислових протоколів: ctf-run ics.py, для фреймінгу proto.py)" >&2
+    run "$TOOLS/exfil.py" "$TARGET" ;;
+  *.evtx)
+    run "$TOOLS/evtx.py" "$TARGET" ;;
+  *.log|*.log.*|*syslog*|*auth.log*)
+    run "$TOOLS/logtriage.py" "$TARGET" ;;
+  *.git)
+    run "$TOOLS/gitdig.py" "$TARGET" ;;
+  *)
+    case "$magic" in
+      *ELF*|*PE32*|*"MS-DOS executable"*|*Mach-O*)
+        run "$TOOLS/binprof.py" "$TARGET" ;;
+      *)
+        echo "ctf: тип невідомий → рекурсивний автосолв solve.py" >&2
+        run "$TOOLS/solve.py" "$TARGET" ;;
+    esac ;;
+esac
